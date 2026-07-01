@@ -1,0 +1,868 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle de Backups Completo - 48 Clientes Reais</title>
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; }
+        body { background-color: #f4f6f9; padding: 20px; }
+        
+        .header { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 15px 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .header h1 { color: #0f3d7a; font-size: 22px; }
+        .mes-titulo { font-weight: bold; font-size: 18px; color: #333; background: #eef2f7; padding: 5px 15px; border-radius: 4px; }
+
+        .cards-container { display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; margin-bottom: 20px; }
+        .card { background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); display: flex; flex-direction: column; align-items: center; text-align: center; border-top: 5px solid #ccc; }
+        .card.total { border-top-color: #4a90e2; }
+        .card.concluidos { border-top-color: #2ecc71; color: #27ae60; }
+        .card.nao-realizados { border-top-color: #e74c3c; color: #c0392b; }
+        .card.pendentes { border-top-color: #f1c40f; color: #d35400; }
+        .card.conclusao { border-top-color: #0f3d7a; }
+        .card-title { font-size: 11px; text-transform: uppercase; font-weight: bold; color: #7f8c8d; margin-bottom: 5px; }
+        .card-value { font-size: 24px; font-weight: bold; }
+
+        .table-container { background: white; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); overflow-x: auto; padding: 15px; margin-bottom: 70px; max-height: 60vh; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        th, td { border: 1px solid #e0e0e0; padding: 6px; text-align: center; }
+        th { background-color: #0f3d7a; color: white; position: sticky; top: 0; z-index: 2; }
+        .client-name { text-align: left; font-weight: bold; background: #fafafa; min-width: 250px; position: sticky; left: 0; z-index: 1; }
+        
+        .status-cell { cursor: pointer; font-weight: bold; min-width: 35px; user-select: none; }
+        .status-ok { background-color: #e8f8f5; color: #2e7d32; }
+        .status-x { background-color: #fdedec; color: #c62828; }
+        .status-alert { background-color: #fef9e7; color: #d84315; }
+        .status-empty { background-color: #f2f4f4; color: #7f8c8d; }
+
+        .tabs-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #eaedf2; display: flex; padding: 10px 20px; gap: 5px; box-shadow: 0 -2px 10px rgba(0,0,0,0.05); z-index: 10; }
+        .tab-btn { padding: 8px 16px; border: 1px solid #bdc3c7; background: #fff; color: #333; cursor: pointer; font-weight: bold; border-radius: 4px 4px 0 0; font-size: 13px; }
+        .tab-btn.active { background: #0f3d7a; color: white; border-color: #0f3d7a; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>CONTROLE DE BACKUPS – CLIENTES</h1>
+        <div class="mes-titulo" id="nomeMesAtual">Junho / 2026</div>
+    </div>
+
+    <div class="cards-container">
+        <div class="card total">
+            <span class="card-title">Total de Clientes</span>
+            <span class="card-value">48</span>
+        </div>
+        <div class="card concluidos">
+            <span class="card-title">Backups Concluídos</span>
+            <span class="card-value" id="lblOk">0</span>
+        </div>
+        <div class="card nao-realizados">
+            <span class="card-title">Não Realizados</span>
+            <span class="card-value" id="lblX">0</span>
+        </div>
+        <div class="card pendentes">
+            <span class="card-title">Pendentes</span>
+            <span class="card-value" id="lblAlert">0</span>
+        </div>
+        <div class="card conclusao">
+            <span class="card-title">% Conclusão do Mês</span>
+            <span class="card-value" id="lblPorcentagem">0%</span>
+        </div>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr id="headerDias"></tr>
+            </thead>
+            <tbody id="tabelaCorpo"></tbody>
+        </table>
+    </div>
+
+    <div class="tabs-bar">
+        <button class="tab-btn active" onclick="mudarMes('Junho')">Junho/2026</button>
+        <button class="tab-btn" onclick="mudarMes('Julho')">Julho/2026</button>
+        <button class="tab-btn" onclick="mudarMes('Agosto')">Agosto/2026</button>
+        <button class="tab-btn" onclick="mudarMes('Setembro')">Setembro/2026</button>
+        <button class="tab-btn" onclick="mudarMes('Outubro')">Outubro/2026</button>
+        <button class="tab-btn" onclick="mudarMes('Novembro')">Novembro/2026</button>
+        <button class="tab-btn" onclick="mudarMes('Dezembro')">Dezembro/2026</button>
+    </div>
+
+    <script>
+        const meses = ['Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+        let mesAtual = 'Junho';
+
+        // Lista oficial mapeada com todos os seus 48 clientes reais
+        const clientes = [
+            "100% Utilidades", "Porcento Utilidades", "Bombons Talentos", "Caravan Construções",
+            "Casa das Tintas", "Casa das Tintas 2", "Central Carv Nunes", "Central KARLA NAYARA",
+            "Central MA NUNES", "Chico Construção", "Chico Premium", "DM Autopeças",
+            "Farmacia Drovil", "Farmacia Oasis", "Joel Joias", "LOJA ATUALL",
+            "LOJA HOME", "LUCIA & ANAS MOVEIS", "Ortocom", "Rodas AutoCenter",
+            "Salgueiro Construção", "Tarcimoveis", "ByteID", "Infoteck",
+            "JR e Ribeiro", "EL/G&M/VB - MB Colchoes", "Realize", "SF",
+            "Ortobom 4 You", "Ortobom Bahamondes", "Ortobom BV", "Ortobom Casa Artefatos",
+            "Ortobom Goiana", "Ortobom Império Colchões - Itambé", "Ortobom Império dos Colchões", "Ortobom Janga A. Andrade",
+            "Ortobom Jardim Atlantico", "Ortobom Jardim Atlantico Patteo", "Ortobom Lucas Colchões", "Ortobom Mangabeira Colchões",
+            "Ortobom Prado", "Ortobom Prosperity", "Ortobom QB Colchões", "Ortobom Sonho - Bairro Novo",
+            "Ortobom Sr Sono - Espinheiro", "Ortobom Sr Sono - Piedade", "Ortobom Timbauba"
+        ];
+
+        let dadosMemoria = {};
+        meses.forEach(m => {
+            dadosMemoria[m] = {};
+            clientes.forEach(c => {
+                dadosMemoria[m][c] = Array(31).fill("-");
+            });
+        });
+
+        function desenharTabela() {
+            document.getElementById("nomeMesAtual").innerText = `${mesAtual} / 2026`;
+            
+            const header = document.getElementById("headerDias");
+            header.innerHTML = "<th>Clientes</th>";
+            for(let d=1; d<=31; d++) {
+                header.innerHTML += `<th>${d < 10 ? '0'+d : d}</th>`;
+            }
+
+            const corpo = document.getElementById("tabelaCorpo");
+            corpo.innerHTML = "";
+
+            clientes.forEach(cliente => {
+                const tr = document.createElement("tr");
+                const tdNome = document.createElement("td");
+                tdNome.className = "client-name";
+                tdNome.innerText = cliente;
+                tr.appendChild(tdNome);
+
+                for(let d=0; d<31; d++) {
+                    const tdDia = document.createElement("td");
+                    const statusVal = dadosMemoria[mesAtual][cliente][d];
+                    
+                    tdDia.className = `status-cell ${obterClasseStatus(statusVal)}`;
+                    tdDia.innerText = statusVal;
+
+                    tdDia.addEventListener("click", () => {
+                        let proximo = "-";
+                        if (statusVal === "-") proximo = "OK";
+                        else if (statusVal === "OK") proximo = "X";
+                        else if (statusVal === "X") proximo = "!";
+                        
+                        dadosMemoria[mesAtual][cliente][d] = proximo;
+                        desenharTabela();
+                    });
+
+                    tr.appendChild(tdDia);
+                }
+                corpo.appendChild(tr);
+            });
+
+            atualizarContadores();
+        }
+
+        function obterClasseStatus(val)  {
+            if (val === "OK") return "status-ok";
+            if (val === "X") return "status-x";
+            if (val === "!") return "status-alert";
+            return "status-empty";
+        }
+
+        function atualizarContadores() {
+            let ok = 0, x = 0, alert = 0;
+            clientes.forEach(c => {
+                dadosMemoria[mesAtual][c].forEach(val => {
+                    if (val === "OK") ok++;
+                    if (val === "X") x++;
+                    if (val === "!") alert++;
+                });
+            });
+
+            document.getElementById("lblOk").innerText = ok;
+            document.getElementById("lblX").innerText = x;
+            document.getElementById("lblAlert").innerText = alert;
+
+            const total = ok + x + alert;
+            const pct = total > 0 ? Math.round((ok / total) * 100) : 0;
+            document.getElementById("lblPorcentagem").innerText = pct + "%";
+        }
+
+        function mudarMes(novoMes) {
+            mesAtual = novoMes;
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if(btn.innerText.startsWith(novoMes)) btn.classList.add('active');
+            });
+            desenharTabela();
+        }
+
+        desenharTabela();
+    </script>
+</body>
+</html><!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle de Backups - 48 Clientes</title>
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; }
+        body { background-color: #f4f6f9; padding: 20px; }
+        
+        .header { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 15px 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .header h1 { color: #0f3d7a; font-size: 22px; }
+        .mes-titulo { font-weight: bold; font-size: 18px; color: #333; background: #eef2f7; padding: 5px 15px; border-radius: 4px; }
+
+        .cards-container { display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; margin-bottom: 20px; }
+        @media (max-width: 1200px) { .cards-container { grid-template-columns: repeat(3, 1fr); } }
+        @media (max-width: 768px) { .cards-container { grid-template-columns: repeat(2, 1fr); } }
+        
+        .card { background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); display: flex; flex-direction: column; align-items: center; text-align: center; border-top: 5px solid #ccc; }
+        .card.total { border-top-color: #4a90e2; }
+        .card.concluidos { border-top-color: #2ecc71; color: #27ae60; }
+        .card.nao-realizados { border-top-color: #e74c3c; color: #c0392b; }
+        .card.pendentes { border-top-color: #f1c40f; color: #d35400; }
+        .card.conclusao { border-top-color: #0f3d7a; }
+        .card-title { font-size: 11px; text-transform: uppercase; font-weight: bold; color: #7f8c8d; margin-bottom: 5px; }
+        .card-value { font-size: 24px; font-weight: bold; }
+
+        .toolbar { background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); margin-bottom: 20px; display: flex; gap: 10px; flex-wrap: wrap; }
+        .toolbar button { padding: 8px 15px; background: #0f3d7a; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px; }
+        .toolbar button:hover { background: #0d2d5c; }
+
+        .info-bar { background: #e8f4f8; padding: 10px 15px; border-radius: 4px; margin-bottom: 20px; color: #0f3d7a; font-size: 12px; }
+
+        .table-container { background: white; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); overflow-x: auto; padding: 15px; margin-bottom: 70px; max-height: 60vh; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        th, td { border: 1px solid #e0e0e0; padding: 6px; text-align: center; }
+        th { background-color: #0f3d7a; color: white; position: sticky; top: 0; z-index: 2; }
+        .client-name { text-align: left; font-weight: bold; background: #fafafa; min-width: 250px; position: sticky; left: 0; z-index: 1; }
+        
+        .status-cell { cursor: pointer; font-weight: bold; min-width: 35px; user-select: none; transition: all 0.2s; }
+        .status-cell:hover { transform: scale(1.1); }
+        .status-ok { background-color: #e8f8f5; color: #2e7d32; }
+        .status-x { background-color: #fdedec; color: #c62828; }
+        .status-alert { background-color: #fef9e7; color: #d84315; }
+        .status-empty { background-color: #f2f4f4; color: #7f8c8d; }
+
+        .tabs-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #eaedf2; display: flex; padding: 10px 20px; gap: 5px; box-shadow: 0 -2px 10px rgba(0,0,0,0.05); z-index: 10; overflow-x: auto; }
+        .tab-btn { padding: 8px 16px; border: 1px solid #bdc3c7; background: #fff; color: #333; cursor: pointer; font-weight: bold; border-radius: 4px 4px 0 0; font-size: 13px; white-space: nowrap; }
+        .tab-btn.active { background: #0f3d7a; color: white; border-color: #0f3d7a; }
+
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.4); }
+        .modal.show { display: flex; justify-content: center; align-items: center; }
+        .modal-content { background-color: #fefefe; padding: 20px; border-radius: 8px; border: 1px solid #888; width: 90%; max-width: 400px; }
+        .modal-content h2 { margin-bottom: 15px; color: #0f3d7a; }
+        .modal-content p { margin-bottom: 15px; color: #333; }
+        .modal-buttons { display: flex; gap: 10px; justify-content: flex-end; }
+        .modal-buttons button { padding: 8px 15px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .modal-buttons .btn-confirm { background: #2ecc71; color: white; }
+        .modal-buttons .btn-cancel { background: #ccc; color: #333; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>🔐 CONTROLE DE BACKUPS – CLIENTES</h1>
+        <div class="mes-titulo" id="nomeMesAtual">Junho / 2026</div>
+    </div>
+
+    <div class="info-bar">
+        💾 Os dados são salvos automaticamente. Clique nos dias para marcar: <strong>- (vazio) → OK (✓) → X (✗) → ! (⚠️)</strong>
+    </div>
+
+    <div class="cards-container">
+        <div class="card total">
+            <span class="card-title">Total de Clientes</span>
+            <span class="card-value">48</span>
+        </div>
+        <div class="card concluidos">
+            <span class="card-title">✓ Concluídos</span>
+            <span class="card-value" id="lblOk">0</span>
+        </div>
+        <div class="card nao-realizados">
+            <span class="card-title">✗ Não Realizados</span>
+            <span class="card-value" id="lblX">0</span>
+        </div>
+        <div class="card pendentes">
+            <span class="card-title">⚠️ Pendentes</span>
+            <span class="card-value" id="lblAlert">0</span>
+        </div>
+        <div class="card conclusao">
+            <span class="card-title">% Conclusão do Mês</span>
+            <span class="card-value" id="lblPorcentagem">0%</span>
+        </div>
+    </div>
+
+    <div class="toolbar">
+        <button onclick="exportarCSV()">📥 Exportar CSV</button>
+        <button onclick="limparMes()">🗑️ Limpar Mês</button>
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr id="headerDias"></tr>
+            </thead>
+            <tbody id="tabelaCorpo"></tbody>
+        </table>
+    </div>
+
+    <div class="tabs-bar">
+        <button class="tab-btn active" onclick="mudarMes('Junho')">Junho/2026</button>
+        <button class="tab-btn" onclick="mudarMes('Julho')">Julho/2026</button>
+        <button class="tab-btn" onclick="mudarMes('Agosto')">Agosto/2026</button>
+        <button class="tab-btn" onclick="mudarMes('Setembro')">Setembro/2026</button>
+        <button class="tab-btn" onclick="mudarMes('Outubro')">Outubro/2026</button>
+        <button class="tab-btn" onclick="mudarMes('Novembro')">Novembro/2026</button>
+        <button class="tab-btn" onclick="mudarMes('Dezembro')">Dezembro/2026</button>
+    </div>
+
+    <div id="modalLimpar" class="modal">
+        <div class="modal-content">
+            <h2>⚠️ Confirmar</h2>
+            <p id="modalTexto">Tem certeza?</p>
+            <div class="modal-buttons">
+                <button class="btn-cancel" onclick="fecharModal()">Cancelar</button>
+                <button class="btn-confirm" onclick="confirmarLimpar()">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const meses = ['Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+        let mesAtual = 'Junho';
+        const CHAVE_STORAGE = 'backupControlData_v2';
+
+        const clientes = [
+            "100% Utilidades", "Porcento Utilidades", "Bombons Talentos", "Caravan Construções",
+            "Casa das Tintas", "Casa das Tintas 2", "Central Carv Nunes", "Central KARLA NAYARA",
+            "Central MA NUNES", "Chico Construção", "Chico Premium", "DM Autopeças",
+            "Farmacia Drovil", "Farmacia Oasis", "Joel Joias", "LOJA ATUALL",
+            "LOJA HOME", "LUCIA & ANAS MOVEIS", "Ortocom", "Rodas AutoCenter",
+            "Salgueiro Construção", "Tarcimoveis", "ByteID", "Infoteck",
+            "JR e Ribeiro", "EL/G&M/VB - MB Colchoes", "Realize", "SF",
+            "Ortobom 4 You", "Ortobom Bahamondes", "Ortobom BV", "Ortobom Casa Artefatos",
+            "Ortobom Goiana", "Ortobom Império Colchões - Itambé", "Ortobom Império dos Colchões", "Ortobom Janga A. Andrade",
+            "Ortobom Jardim Atlantico", "Ortobom Jardim Atlantico Patteo", "Ortobom Lucas Colchões", "Ortobom Mangabeira Colchões",
+            "Ortobom Prado", "Ortobom Prosperity", "Ortobom QB Colchões", "Ortobom Sonho - Bairro Novo",
+            "Ortobom Sr Sono - Espinheiro", "Ortobom Sr Sono - Piedade", "Ortobom Timbauba"
+        ];
+
+        let dadosMemoria = {};
+
+        function inicializarDados() {
+            const saved = localStorage.getItem(CHAVE_STORAGE);
+            if (saved) {
+                try {
+                    dadosMemoria = JSON.parse(saved);
+                } catch(e) {
+                    console.log("Erro ao carregar dados, inicializando novos");
+                    criarDadosVazios();
+                }
+            } else {
+                criarDadosVazios();
+            }
+        }
+
+        function criarDadosVazios() {
+            meses.forEach(m => {
+                dadosMemoria[m] = {};
+                clientes.forEach(c => {
+                    dadosMemoria[m][c] = Array(31).fill("-");
+                });
+            });
+        }
+
+        function salvarDados() {
+            try {
+                localStorage.setItem(CHAVE_STORAGE, JSON.stringify(dadosMemoria));
+            } catch(e) {
+                alert("Erro ao salvar. Armazenamento local cheio?");
+            }
+        }
+
+        function desenharTabela() {
+            document.getElementById("nomeMesAtual").innerText = `${mesAtual} / 2026`;
+            
+            const header = document.getElementById("headerDias");
+            header.innerHTML = "<th>Clientes</th>";
+            for(let d=1; d<=31; d++) {
+                header.innerHTML += `<th>${d < 10 ? '0'+d : d}</th>`;
+            }
+
+            const corpo = document.getElementById("tabelaCorpo");
+            corpo.innerHTML = "";
+
+            clientes.forEach(cliente => {
+                const tr = document.createElement("tr");
+                const tdNome = document.createElement("td");
+                tdNome.className = "client-name";
+                tdNome.innerText = cliente;
+                tr.appendChild(tdNome);
+
+                for(let d=0; d<31; d++) {
+                    const tdDia = document.createElement("td");
+                    const statusVal = dadosMemoria[mesAtual][cliente][d];
+                    
+                    tdDia.className = `status-cell ${obterClasseStatus(statusVal)}`;
+                    tdDia.innerText = statusVal;
+                    tdDia.title = `Clique para editar: ${cliente} - Dia ${d+1}`;
+
+                    tdDia.addEventListener("click", () => {
+                        let proximo = "-";
+                        if (statusVal === "-") proximo = "OK";
+                        else if (statusVal === "OK") proximo = "X";
+                        else if (statusVal === "X") proximo = "!";
+                        
+                        dadosMemoria[mesAtual][cliente][d] = proximo;
+                        salvarDados();
+                        desenharTabela();
+                    });
+
+                    tr.appendChild(tdDia);
+                }
+                corpo.appendChild(tr);
+            });
+
+            atualizarContadores();
+        }
+
+        function obterClasseStatus(val) {
+            if (val === "OK") return "status-ok";
+            if (val === "X") return "status-x";
+            if (val === "!") return "status-alert";
+            return "status-empty";
+        }
+
+        function atualizarContadores() {
+            let ok = 0, x = 0, alert = 0;
+            clientes.forEach(c => {
+                dadosMemoria[mesAtual][c].forEach(val => {
+                    if (val === "OK") ok++;
+                    if (val === "X") x++;
+                    if (val === "!") alert++;
+                });
+            });
+
+            document.getElementById("lblOk").innerText = ok;
+            document.getElementById("lblX").innerText = x;
+            document.getElementById("lblAlert").innerText = alert;
+
+            const total = ok + x + alert;
+            const pct = total > 0 ? Math.round((ok / total) * 100) : 0;
+            document.getElementById("lblPorcentagem").innerText = pct + "%";
+        }
+
+        function mudarMes(novoMes) {
+            mesAtual = novoMes;
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if(btn.innerText.startsWith(novoMes)) btn.classList.add('active');
+            });
+            desenharTabela();
+        }
+
+        function abrirModal() {
+            document.getElementById("modalLimpar").classList.add("show");
+        }
+
+        function fecharModal() {
+            document.getElementById("modalLimpar").classList.remove("show");
+        }
+
+        function limparMes() {
+            document.getElementById("modalTexto").innerText = `Tem certeza que quer limpar todos os dados de ${mesAtual}?`;
+            abrirModal();
+        }
+
+        function confirmarLimpar() {
+            clientes.forEach(c => {
+                dadosMemoria[mesAtual][c] = Array(31).fill("-");
+            });
+            salvarDados();
+            desenharTabela();
+            fecharModal();
+            alert(`Dados de ${mesAtual} foram limpos!`);
+        }
+
+        function exportarCSV() {
+            let csv = "Cliente," + Array.from({length: 31}, (_, i) => i+1).join(",") + "\n";
+            
+            clientes.forEach(cliente => {
+                const dados = dadosMemoria[mesAtual][cliente].join(",");
+                csv += `"${cliente}",${dados}\n`;
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            const url = URL.createObjectURL(blob);
+            link.setAttribute("href", url);
+            link.setAttribute("download", `backups_${mesAtual}_2026.csv`);
+            link.click();
+            URL.revokeObjectURL(url);
+        }
+
+        window.addEventListener("beforeunload", salvarDados);
+        inicializarDados();
+        desenharTabela();
+    </script>
+</body>
+</html>
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Controle de Backups - 48 Clientes</title>
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; margin: 0; padding: 0; }
+        body { background-color: #f4f6f9; padding: 20px; }
+        
+        .header { display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 15px 20px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); margin-bottom: 20px; }
+        .header h1 { color: #0f3d7a; font-size: 22px; }
+        .mes-titulo { font-weight: bold; font-size: 18px; color: #333; background: #eef2f7; padding: 5px 15px; border-radius: 4px; }
+
+        .cards-container { display: grid; grid-template-columns: repeat(5, 1fr); gap: 15px; margin-bottom: 20px; }
+        @media (max-width: 1200px) { .cards-container { grid-template-columns: repeat(3, 1fr); } }
+        @media (max-width: 768px) { .cards-container { grid-template-columns: repeat(2, 1fr); } }
+        
+        .card { background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); display: flex; flex-direction: column; align-items: center; text-align: center; border-top: 5px solid #ccc; }
+        .card.total { border-top-color: #4a90e2; }
+        .card.concluidos { border-top-color: #2ecc71; color: #27ae60; }
+        .card.nao-realizados { border-top-color: #e74c3c; color: #c0392b; }
+        .card.pendentes { border-top-color: #f1c40f; color: #d35400; }
+        .card.conclusao { border-top-color: #0f3d7a; }
+        .card-title { font-size: 11px; text-transform: uppercase; font-weight: bold; color: #7f8c8d; margin-bottom: 5px; }
+        .card-value { font-size: 24px; font-weight: bold; }
+
+        .toolbar { background: white; padding: 15px; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); margin-bottom: 20px; display: flex; gap: 10px; flex-wrap: wrap; }
+        .toolbar button { padding: 8px 15px; background: #0f3d7a; color: white; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; font-size: 13px; display: flex; align-items: center; gap: 5px; }
+        .toolbar button:hover { background: #0d2d5c; }
+        .toolbar .btn-danger { background: #e74c3c; }
+        .toolbar .btn-danger:hover { background: #c0392b; }
+
+        .info-bar { background: #e8f4f8; padding: 10px 15px; border-radius: 4px; margin-bottom: 20px; color: #0f3d7a; font-size: 12px; }
+
+        .table-container { background: white; border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,0.05); overflow-x: auto; padding: 15px; margin-bottom: 70px; max-height: 60vh; }
+        table { width: 100%; border-collapse: collapse; font-size: 12px; }
+        th, td { border: 1px solid #e0e0e0; padding: 6px; text-align: center; }
+        th { background-color: #0f3d7a; color: white; position: sticky; top: 0; z-index: 2; }
+        .client-name { text-align: left; font-weight: bold; background: #fafafa; min-width: 250px; position: sticky; left: 0; z-index: 1; }
+        
+        .status-cell { cursor: pointer; font-weight: bold; min-width: 35px; user-select: none; transition: all 0.2s; }
+        .status-cell:hover { transform: scale(1.1); }
+        .status-ok { background-color: #e8f8f5; color: #2e7d32; }
+        .status-x { background-color: #fdedec; color: #c62828; }
+        .status-alert { background-color: #fef9e7; color: #d84315; }
+        .status-empty { background-color: #f2f4f4; color: #7f8c8d; }
+
+        .tabs-bar { position: fixed; bottom: 0; left: 0; right: 0; background: #eaedf2; display: flex; padding: 10px 20px; gap: 5px; box-shadow: 0 -2px 10px rgba(0,0,0,0.05); z-index: 10; overflow-x: auto; }
+        .tab-btn { padding: 8px 16px; border: 1px solid #bdc3c7; background: #fff; color: #333; cursor: pointer; font-weight: bold; border-radius: 4px 4px 0 0; font-size: 13px; white-space: nowrap; }
+        .tab-btn.active { background: #0f3d7a; color: white; border-color: #0f3d7a; }
+
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.4); }
+        .modal.show { display: flex; justify-content: center; align-items: center; }
+        .modal-content { background-color: #fefefe; padding: 20px; border-radius: 8px; border: 1px solid #888; width: 90%; max-width: 400px; }
+        .modal-content h2 { margin-bottom: 15px; color: #0f3d7a; }
+        .modal-content p { margin-bottom: 15px; color: #333; }
+        .modal-buttons { display: flex; gap: 10px; justify-content: flex-end; }
+        .modal-buttons button { padding: 8px 15px; border: none; border-radius: 4px; cursor: pointer; font-weight: bold; }
+        .modal-buttons .btn-confirm { background: #2ecc71; color: white; }
+        .modal-buttons .btn-cancel { background: #ccc; color: #333; }
+    </style>
+</head>
+<body>
+
+    <div class="header">
+        <h1>🔐 CONTROLE DE BACKUPS – CLIENTES</h1>
+        <div class="mes-titulo" id="nomeMesAtual">Junho / 2026</div>
+    </div>
+
+    <div class="info-bar">
+        💾 Os dados são salvos <strong>automaticamente no seu navegador</strong> a cada clique. 
+    </div>
+
+    <div class="cards-container">
+        <div class="card total">
+            <span class="card-title">Total de Clientes</span>
+            <span class="card-value">48</span>
+        </div>
+        <div class="card concluidos">
+            <span class="card-title">✓ Concluídos</span>
+            <span class="card-value" id="lblOk">0</span>
+        </div>
+        <div class="card nao-realizados">
+            <span class="card-title">✗ Não Realizados</span>
+            <span class="card-value" id="lblX">0</span>
+        </div>
+        <div class="card pendentes">
+            <span class="card-title">⚠️ Pendentes</span>
+            <span class="card-value" id="lblAlert">0</span>
+        </div>
+        <div class="card conclusao">
+            <span class="card-title">% Conclusão do Mês</span>
+            <span class="card-value" id="lblPorcentagem">0%</span>
+        </div>
+    </div>
+
+    <div class="toolbar">
+        <button onclick="exportarCSV()">📥 Exportar Planilha (CSV)</button>
+        <button onclick="exportarBackupJSON()">🛡️ Baixar Arquivo de Segurança</button>
+        <button onclick="importarBackupJSON()">📂 Restaurar Arquivo de Segurança</button>
+        <button class="btn-danger" onclick="limparMes()">🗑️ Limpar Mês Atual</button>
+        <input type="file" id="fileImport" style="display: none;" accept=".json" onchange="processarImportacaoJSON(event)">
+    </div>
+
+    <div class="table-container">
+        <table>
+            <thead>
+                <tr id="headerDias"></tr>
+            </thead>
+            <tbody id="tabelaCorpo"></tbody>
+        </table>
+    </div>
+
+    <div class="tabs-bar">
+        <button class="tab-btn active" onclick="mudarMes('Junho')">Junho/2026</button>
+        <button class="tab-btn" onclick="mudarMes('Julho')">Julho/2026</button>
+        <button class="tab-btn" onclick="mudarMes('Agosto')">Agosto/2026</button>
+        <button class="tab-btn" onclick="mudarMes('Setembro')">Setembro/2026</button>
+        <button class="tab-btn" onclick="mudarMes('Outubro')">Outubro/2026</button>
+        <button class="tab-btn" onclick="mudarMes('Novembro')">Novembro/2026</button>
+        <button class="tab-btn" onclick="mudarMes('Dezembro')">Dezembro/2026</button>
+    </div>
+
+    <div id="modalLimpar" class="modal">
+        <div class="modal-content">
+            <h2>⚠️ Confirmar</h2>
+            <p id="modalTexto">Tem certeza?</p>
+            <div class="modal-buttons">
+                <button class="btn-cancel" onclick="fecharModal()">Cancelar</button>
+                <button class="btn-confirm" onclick="confirmarLimpar()">Confirmar</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const meses = ['Junho', 'Julho', 'Agosto', 'Setembro', 'Outubro', 'Novembro', 'Dezembro'];
+        let mesAtual = 'Junho';
+        const CHAVE_STORAGE = 'backupControlData_v2';
+
+        const clientes = [
+            "100% Utilidades", "Porcento Utilidades", "Bombons Talentos", "Caravan Construções",
+            "Casa das Tintas", "Casa das Tintas 2", "Central Carv Nunes", "Central KARLA NAYARA",
+            "Central MA NUNES", "Chico Construção", "Chico Premium", "DM Autopeças",
+            "Farmacia Drovil", "Farmacia Oasis", "Joel Joias", "LOJA ATUALL",
+            "LOJA HOME", "LUCIA & ANAS MOVEIS", "Ortocom", "Rodas AutoCenter",
+            "Salgueiro Construção", "Tarcimoveis", "ByteID", "Infoteck",
+            "JR e Ribeiro", "EL/G&M/VB - MB Colchoes", "Realize", "SF",
+            "Ortobom 4 You", "Ortobom Bahamondes", "Ortobom BV", "Ortobom Casa Artefatos",
+            "Ortobom Goiana", "Ortobom Império Colchões - Itambé", "Ortobom Império dos Colchões", "Ortobom Janga A. Andrade",
+            "Ortobom Jardim Atlantico", "Ortobom Jardim Atlantico Patteo", "Ortobom Lucas Colchões", "Ortobom Mangabeira Colchões",
+            "Ortobom Prado", "Ortobom Prosperity", "Ortobom QB Colchões", "Ortobom Sonho - Bairro Novo",
+            "Ortobom Sr Sono - Espinheiro", "Ortobom Sr Sono - Piedade", "Ortobom Timbauba"
+        ];
+
+        let dadosMemoria = {};
+
+        function inicializarDados() {
+            const saved = localStorage.getItem(CHAVE_STORAGE);
+            if (saved) {
+                try {
+                    dadosMemoria = JSON.parse(saved);
+                    // Garante que se um novo cliente for adicionado no código futuro, ele não quebre
+                    meses.forEach(m => {
+                        if (!dadosMemoria[m]) dadosMemoria[m] = {};
+                        clientes.forEach(c => {
+                            if (!dadosMemoria[m][c]) dadosMemoria[m][c] = Array(31).fill("-");
+                        });
+                    });
+                } catch(e) {
+                    criarDadosVazios();
+                }
+            } else {
+                criarDadosVazios();
+            }
+        }
+
+        function criarDadosVazios() {
+            dadosMemoria = {};
+            meses.forEach(m => {
+                dadosMemoria[m] = {};
+                clientes.forEach(c => {
+                    dadosMemoria[m][c] = Array(31).fill("-");
+                });
+            });
+            salvarDados();
+        }
+
+        function salvarDados() {
+            try {
+                localStorage.setItem(CHAVE_STORAGE, JSON.stringify(dadosMemoria));
+            } catch(e) {
+                console.error("Erro ao salvar no LocalStorage", e);
+            }
+        }
+
+        function desenharTabela() {
+            document.getElementById("nomeMesAtual").innerText = `${mesAtual} / 2026`;
+            
+            const header = document.getElementById("headerDias");
+            header.innerHTML = "<th>Clientes</th>";
+            for(let d=1; d<=31; d++) {
+                header.innerHTML += `<th>${d < 10 ? '0'+d : d}</th>`;
+            }
+
+            const corpo = document.getElementById("tabelaCorpo");
+            corpo.innerHTML = "";
+
+            clientes.forEach(cliente => {
+                const tr = document.createElement("tr");
+                const tdNome = document.createElement("td");
+                tdNome.className = "client-name";
+                tdNome.innerText = cliente;
+                tr.appendChild(tdNome);
+
+                for(let d=0; d<31; d++) {
+                    const tdDia = document.createElement("td");
+                    const statusVal = dadosMemoria[mesAtual][cliente][d] || "-";
+                    
+                    tdDia.className = `status-cell ${obterClasseStatus(statusVal)}`;
+                    tdDia.innerText = statusVal;
+                    tdDia.title = `Clique para editar: ${cliente} - Dia ${d+1}`;
+
+                    tdDia.onclick = function() {
+                        let estadoAtual = dadosMemoria[mesAtual][cliente][d];
+                        let proximo = "-";
+                        
+                        if (estadoAtual === "-") proximo = "OK";
+                        else if (estadoAtual === "OK") proximo = "X";
+                        else if (estadoAtual === "X") proximo = "!";
+                        
+                        dadosMemoria[mesAtual][cliente][d] = proximo;
+                        salvarDados(); // Salva na hora!
+                        desenharTabela(); // Atualiza a tela
+                    };
+
+                    tr.appendChild(tdDia);
+                }
+                corpo.appendChild(tr);
+            });
+
+            atualizarContadores();
+        }
+
+        function obterClasseStatus(val) {
+            if (val === "OK") return "status-ok";
+            if (val === "X") return "status-x";
+            if (val === "!") return "status-alert";
+            return "status-empty";
+        }
+
+        function atualizarContadores() {
+            let ok = 0, x = 0, alertCount = 0;
+            clientes.forEach(c => {
+                if(dadosMemoria[mesAtual] && dadosMemoria[mesAtual][c]) {
+                    dadosMemoria[mesAtual][c].forEach(val => {
+                        if (val === "OK") ok++;
+                        if (val === "X") x++;
+                        if (val === "!") alertCount++;
+                    });
+                }
+            });
+
+            document.getElementById("lblOk").innerText = ok;
+            document.getElementById("lblX").innerText = x;
+            document.getElementById("lblAlert").innerText = alertCount;
+
+            const total = ok + x + alertCount;
+            const pct = total > 0 ? Math.round((ok / total) * 100) : 0;
+            document.getElementById("lblPorcentagem").innerText = pct + "%";
+        }
+
+        function mudarMes(novoMes) {
+            mesAtual = novoMes;
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('active');
+                if(btn.innerText.startsWith(novoMes)) btn.classList.add('active');
+            });
+            desenharTabela();
+        }
+
+        function abrirModal() {
+            document.getElementById("modalLimpar").classList.add("show");
+        }
+
+        function fecharModal() {
+            document.getElementById("modalLimpar").classList.remove("show");
+        }
+
+        function limparMes() {
+            document.getElementById("modalTexto").innerText = `Tem certeza que quer limpar todos os dados de ${mesAtual}?`;
+            abrirModal();
+        }
+
+        function confirmarLimpar() {
+            clientes.forEach(c => {
+                dadosMemoria[mesAtual][c] = Array(31).fill("-");
+            });
+            salvarDados();
+            desenharTabela();
+            fecharModal();
+        }
+
+        function exportarCSV() {
+            let csv = "\uFEFFCliente," + Array.from({length: 31}, (_, i) => i+1).join(",") + "\n";
+            clientes.forEach(cliente => {
+                const dados = dadosMemoria[mesAtual][cliente].join(",");
+                csv += `"${cliente}",${dados}\n`;
+            });
+
+            const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+            const link = document.createElement("a");
+            link.href = URL.createObjectURL(blob);
+            link.download = `backups_${mesAtual}_2026.csv`;
+            link.click();
+        }
+
+        // Nova funcionalidade protetiva: Exporta um arquivo bruto de segurança (.json)
+        function exportarBackupJSON() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(dadosMemoria));
+            const downloadAnchor = document.createElement('a');
+            downloadAnchor.setAttribute("href", dataStr);
+            downloadAnchor.setAttribute("download", `sistema_backups_seguranca_2026.json`);
+            document.body.appendChild(downloadAnchor);
+            downloadAnchor.click();
+            downloadAnchor.remove();
+        }
+
+        function importarBackupJSON() {
+            document.getElementById('fileImport').click();
+        }
+
+        function processarImportacaoJSON(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const parsed = JSON.parse(e.target.result);
+                    if(typeof parsed === 'object') {
+                        dadosMemoria = parsed;
+                        salvarDados();
+                        desenharTabela();
+                        alert("Backup de segurança restaurado com sucesso!");
+                    }
+                } catch(err) {
+                    alert("Arquivo inválido.");
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // Inicialização correta e ordenada
+        inicializarDados();
+        desenharTabela();
+    </script>
+</body>
+</html>
